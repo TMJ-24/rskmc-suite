@@ -19,6 +19,13 @@ return Application::configure(basePath: dirname(__DIR__))
             AddLinkHeadersForPreloadedAssets::class,
         ]);
         $middleware->alias(['role' => RoleMiddleware::class]);
+
+        // Behind the Docker HTTPS proxy (Caddy) set TRUSTED_PROXIES=* so Laravel
+        // sees the real client IP and scheme. Leave unset when PHP faces the
+        // internet directly, otherwise clients could spoof X-Forwarded-For.
+        if ($proxies = env('TRUSTED_PROXIES')) {
+            $middleware->trustProxies(at: $proxies === '*' ? '*' : explode(',', $proxies));
+        }
     })
     ->withExceptions(function (Exceptions $exceptions) {
         //

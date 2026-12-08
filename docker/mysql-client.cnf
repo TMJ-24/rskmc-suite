@@ -1,0 +1,5 @@
+# The MariaDB client (used for mysqldump backups) verifies server TLS certs by
+# default; MySQL 8's auto-generated cert is self-signed, so skip verification
+# on the private Docker network.
+[client]
+ssl-verify-server-cert = off

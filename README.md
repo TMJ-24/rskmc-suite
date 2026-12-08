@@ -46,8 +46,8 @@ A full-featured church management platform built for the **Royale Samoan Kingdom
 | Role | Access |
 |---|---|
 | `administrator` | Full access including user management, audit logs, backups |
-| `pastoral_staff` | Read/write on all records; no user management |
-| `council_member` | Read/write on all records; no user management |
+| `pastoral_staff` | Create and edit all records; no delete, no admin |
+| `council_member` | Create and edit all records; no delete, no admin |
 | `data_entry_officer` | Create and edit records; no delete, no admin |
 
 ---
@@ -79,7 +79,9 @@ npm run dev
 
 The app will be available at `http://localhost:8000` (or via Laravel Herd).
 
-### Default Login Accounts
+### Demo Login Accounts (local development only)
+
+When `APP_ENV=local` and no `ADMIN_EMAIL`/`ADMIN_PASSWORD` is set, `php artisan migrate --seed` creates:
 
 | Email | Role | Password |
 |---|---|---|
@@ -88,11 +90,100 @@ The app will be available at `http://localhost:8000` (or via Laravel Herd).
 | `council@rskmc.org` | Council Member | `Password@123` |
 | `entry@rskmc.org` | Data Entry Officer | `Password@123` |
 
-> Change all passwords immediately after first login in production.
+In production the seeder never creates these; it only creates the administrator named by `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
+
+### Running Tests
+
+```bash
+./vendor/bin/pest
+```
 
 ---
 
-## Production Deployment (AWS EC2)
+## Production Deployment with Docker (recommended)
+
+The stack has four containers:
+
+| Service | Purpose |
+|---|---|
+| `caddy` | HTTPS entry point — automatic Let's Encrypt certificate, HTTP→HTTPS redirect, HSTS |
+| `app` | Nginx + PHP-FPM 8.3; not exposed to the internet, only reachable through Caddy |
+| `db` | MySQL 8.4 (data in the `db-data` volume) |
+| `backup` | Daily database dump into the Backup page, pruned after 14 days, optionally copied to S3 |
+
+### 1. Server
+
+- An EC2 instance (Ubuntu 24.04, t3.small or larger) with Docker Engine and the Compose plugin installed.
+- Security group inbound: **80** and **443** from anywhere (Caddy needs 80 for the certificate), **22** from your IP only.
+- A DNS **A record** for your domain (e.g. `rskmc.example.org`) pointing at the instance's Elastic IP.
+- For off-site backups: an S3 bucket and an **instance IAM role** allowing `s3:PutObject` on it.
+
+### 2. Configure
+
+```bash
+git clone https://github.com/TMJ-24/rskmc-suite.git /opt/rskmc-suite
+cd /opt/rskmc-suite
+cp .env.docker.example .env.docker
+nano .env.docker
+```
+
+Set at least:
+
+| Variable | Value |
+|---|---|
+| `APP_DOMAIN` / `APP_URL` | Your domain, e.g. `rskmc.example.org` / `https://rskmc.example.org` |
+| `APP_KEY` | `echo "base64:$(openssl rand -base64 32)"` |
+| `DB_PASSWORD`, `DB_ROOT_PASSWORD` | `openssl rand -hex 16` (each) |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | The first administrator (password ≥ 12 characters) |
+| `BACKUP_S3_URI` | e.g. `s3://rskmc-backups/db` (strongly recommended) |
+| `BACKUP_HEARTBEAT_URL` | Optional — a healthchecks.io ping URL to be alerted if backups stop |
+
+`chmod 600 .env.docker` — it holds every secret.
+
+### 3. Start
+
+```bash
+docker compose --env-file .env.docker up -d --build
+docker compose --env-file .env.docker logs -f caddy app   # watch the certificate being issued
+```
+
+Log in at `https://your-domain` with the admin account, then **remove `ADMIN_PASSWORD` from `.env.docker`** (the account is never modified after creation) and create the other users from the Users page.
+
+### Updating
+
+```bash
+cd /opt/rskmc-suite
+git pull
+docker compose --env-file .env.docker up -d --build   # migrations run automatically
+```
+
+### Backups and Restore
+
+- Scheduled: daily at 02:00 Port Moresby time (`BACKUP_SCHEDULE`), kept 14 days on the server (`BACKUP_KEEP_DAYS`), and copied to `BACKUP_S3_URI` if set. Use an S3 lifecycle rule for long-term retention.
+- They appear on the **Backup & Restore** page alongside manual backups, where they can be downloaded.
+- Run one now: `docker compose --env-file .env.docker exec backup backup.sh`
+- Restore a dump (replaces current data — take a fresh backup first):
+
+```bash
+docker compose --env-file .env.docker cp ./rskmc-backup-YYYYMMDD-HHMMSS.sql db:/tmp/restore.sql
+docker compose --env-file .env.docker exec db sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE" < /tmp/restore.sql && rm /tmp/restore.sql'
+```
+
+Test a restore every few months, e.g. into a scratch database, so you know the backups work.
+
+### Monitoring
+
+- Every container restarts automatically; `app` and `db` have health checks (`docker compose ps`).
+- Set `BACKUP_HEARTBEAT_URL` so you're alerted if nightly backups stop.
+- Add an uptime monitor (e.g. UptimeRobot or Route 53 health check) on `https://your-domain/up`.
+
+### Local HTTPS Testing
+
+Use `APP_DOMAIN=localhost`, `APP_URL=https://localhost:8443`, `HTTP_PORT=8090`, `HTTPS_PORT=8443`, then browse to `https://localhost:8443` and accept the local-certificate warning.
+
+---
+
+## Production Deployment without Docker (AWS EC2)
 
 ### First-Time Setup
 
