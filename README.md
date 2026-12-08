@@ -46,8 +46,8 @@ A full-featured church management platform built for the **Royale Samoan Kingdom
 | Role | Access |
 |---|---|
 | `administrator` | Full access including user management, audit logs, backups |
-| `pastoral_staff` | Read/write on all records; no user management |
-| `council_member` | Read/write on all records; no user management |
+| `pastoral_staff` | Create and edit all records; no delete, no admin |
+| `council_member` | Create and edit all records; no delete, no admin |
 | `data_entry_officer` | Create and edit records; no delete, no admin |
 
 ---
@@ -89,6 +89,31 @@ The app will be available at `http://localhost:8000` (or via Laravel Herd).
 | `entry@rskmc.org` | Data Entry Officer | `Password@123` |
 
 > Change all passwords immediately after first login in production.
+
+---
+
+## Docker
+
+The image bundles Nginx + PHP-FPM 8.3 (with `mysqldump` for the Backup page); Compose adds MySQL 8.4.
+
+```bash
+cp .env.docker.example .env.docker
+# Edit .env.docker: set DB_PASSWORD, DB_ROOT_PASSWORD, and APP_KEY:
+echo "base64:$(openssl rand -base64 32)"
+
+# First start: set SEED_DEFAULT_USERS=true to create the default accounts, then set it back to false
+docker compose --env-file .env.docker up -d --build
+```
+
+The app is served at `http://localhost:8080` (change with `APP_PORT`). Migrations run on every start (`RUN_MIGRATIONS=false` to disable). Uploaded files, logs and backups live in the `app-storage` volume; the database in `db-data`.
+
+Common commands:
+
+```bash
+docker compose --env-file .env.docker logs -f app
+docker compose --env-file .env.docker exec app php artisan tinker
+docker compose --env-file .env.docker down          # keeps volumes
+```
 
 ---
 
