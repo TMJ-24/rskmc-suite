@@ -15,7 +15,7 @@ afterEach(fn () => @unlink("{$this->dir}/{$this->file}"));
 
 test('the backup page lists files in storage/app/backups', function () {
     $this->get('/backup')->assertInertia(fn (Assert $page) => $page
-        ->component('backup/index')
+        ->component('backup/index', false)
         ->where('backups', fn ($backups) => collect($backups)->pluck('name')->contains($this->file))
     );
 });
