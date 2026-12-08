@@ -29,8 +29,9 @@ if [ "${RUN_MIGRATIONS:-true}" = "true" ]; then
     php artisan migrate --force
 fi
 
-# Creates the four default accounts (password: Password@123) only if missing.
-if [ "${SEED_DEFAULT_USERS:-false}" = "true" ]; then
+# Creates the first administrator if that email doesn't exist yet (never
+# overwrites an existing account). See ADMIN_* in .env.docker.example.
+if [ -n "${ADMIN_EMAIL:-}" ] && [ -n "${ADMIN_PASSWORD:-}" ]; then
     php artisan db:seed --force
 fi
 
