@@ -28,8 +28,19 @@ class UserFactory extends Factory
             'email' => fake()->unique()->safeEmail(),
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
+            'role' => 'data_entry_officer',
             'remember_token' => Str::random(10),
         ];
+    }
+
+    /**
+     * Give the user a specific role (see User::ROLES).
+     */
+    public function role(string $role): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'role' => $role,
+        ]);
     }
 
     /**
