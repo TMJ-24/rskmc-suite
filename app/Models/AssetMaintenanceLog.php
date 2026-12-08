@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Traits\Auditable;
 use Illuminate\Database\Eloquent\Model;
 
 class AssetMaintenanceLog extends Model
 {
+    use Auditable;
+
     protected $fillable = [
         'asset_id', 'service_date', 'type', 'description',
         'cost', 'performed_by', 'next_due_date', 'notes',
@@ -23,6 +26,13 @@ class AssetMaintenanceLog extends Model
     public function asset()
     {
         return $this->belongsTo(Asset::class);
+    }
+
+    public function auditLabel(): string
+    {
+        $asset = $this->asset?->name ?? "Asset #{$this->asset_id}";
+
+        return "{$asset} – {$this->type} ({$this->service_date?->format('Y-m-d')})";
     }
 
     public static function types(): array
