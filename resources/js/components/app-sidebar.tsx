@@ -29,7 +29,7 @@ export function AppSidebar() {
     const { auth } = usePage<SharedData>().props;
     const role = String(auth.user?.role ?? '');
 
-    const canAccessModules = ['admin', 'administrator', 'data_entry_officer'].includes(role);
+    const canAccessModules = ['admin', 'administrator', 'pastoral_staff', 'council_member', 'data_entry_officer'].includes(role);
     const isAdmin = ['admin', 'administrator'].includes(role);
 
     return (

@@ -21,8 +21,8 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
-    // ── Module access: admin, administrator, data_entry_officer ──────────
-    Route::middleware(['role:admin,administrator,data_entry_officer'])->group(function () {
+    // ── Module access: all staff roles (create, read, update) ─────────────
+    Route::middleware(['role:admin,administrator,pastoral_staff,council_member,data_entry_officer'])->group(function () {
         Route::resource('members', MemberController::class)->except(['destroy']);
         Route::resource('assets', AssetController::class)->except(['destroy']);
         Route::resource('baptism-records', BaptismRecordController::class)->except(['destroy']);
