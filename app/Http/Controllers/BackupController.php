@@ -43,13 +43,34 @@ class BackupController extends Controller
             $user = config('database.connections.mysql.username');
             $pass = config('database.connections.mysql.password');
             $host = config('database.connections.mysql.host');
+            $port = config('database.connections.mysql.port', 3306);
 
-            $command = "mysqldump --host={$host} --user={$user} --password={$pass} {$db} > \"{$path}\"";
+            $command = sprintf(
+                'mysqldump --host=%s --port=%s --user=%s --password=%s %s > %s',
+                escapeshellarg($host),
+                escapeshellarg((string) $port),
+                escapeshellarg($user),
+                escapeshellarg($pass),
+                escapeshellarg($db),
+                escapeshellarg($path),
+            );
             exec($command, $output, $code);
 
             if ($code !== 0 || !file_exists($path)) {
                 return back()->with('error', 'Backup failed. Ensure mysqldump is available.');
             }
+
+            // MariaDB's mysqldump (used in the Docker image) prepends a "sandbox mode"
+            // line that Oracle's mysql client rejects on restore — strip it.
+            $handle = fopen($path, 'r+');
+            $first  = fgets($handle);
+            if ($first !== false && str_starts_with($first, '/*M!999999')) {
+                $rest = stream_get_contents($handle);
+                ftruncate($handle, 0);
+                rewind($handle);
+                fwrite($handle, $rest);
+            }
+            fclose($handle);
 
             return back()->with('success', "Backup created: {$filename}");
         } catch (\Exception $e) {
